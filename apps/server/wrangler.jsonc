@@ -3,6 +3,7 @@
   "name": "snell-panel",
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
+  "keep_vars": true,
   // Serve the built SPA as static assets from the same Worker (same origin → no CORS).
   // `run_worker_first` forces the Worker to handle the API + installer script so the
   // SPA not-found fallback doesn't swallow them.
@@ -16,13 +17,13 @@
     {
       "binding": "DB",
       "database_name": "snell-panel",
-      "database_id": "60bbe93d-ac6e-4826-8c31-924cfc5dc0d3",
+      "database_id": "f3e27d5c-f05b-4628-8453-3f4653c1a068",
       "migrations_dir": "drizzle"
     }
   ],
   "vars": {
     "SNELL_V5_VERSION": "v5.0.1",
-    "SNELL_V6_VERSION": "v6.0.0b2",
+    "SNELL_V6_VERSION": "v6.0.0b4",
     "ENVIRONMENT": "production"
   },
   // Bundle the installer script as a text module so GET /install.sh can serve it.
