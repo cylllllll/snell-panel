@@ -60,4 +60,6 @@ export const api = {
     req<InstallCommandResponse>(`/api/nodes/${id}/install`),
   upgradeCommand: (id: string) =>
     req<InstallCommandResponse>(`/api/nodes/${id}/upgrade`),
+  reinstallCommand: (id: string) =>
+    req<InstallCommandResponse>(`/api/nodes/${id}/reinstall`),
 };

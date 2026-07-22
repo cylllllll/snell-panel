@@ -10,10 +10,10 @@ import { RelayModal } from "./RelayModal";
 import { RenameModal } from "./RenameModal";
 
 type Action = {
-  type: "install" | "upgrade" | "relay" | "rename";
+  type: "install" | "upgrade" | "reinstall" | "relay" | "rename";
   node: NodeDTO;
 };
-type MenuKey = "relay" | "upgrade" | "toggle" | "edit" | "delete";
+type MenuKey = "relay" | "upgrade" | "reinstall" | "toggle" | "edit" | "delete";
 
 function MoreIcon() {
   return (
@@ -63,9 +63,14 @@ function RowActions({
             >
               <Label>Add relay</Label>
             </Dropdown.Item>
-            {n.status === "active" && n.version === "5" && (
+            {n.origin_node_id === null && n.status === "active" && n.version === "5" && (
               <Dropdown.Item id="upgrade" textValue="Upgrade to V6">
                 <Label>Upgrade to V6</Label>
+              </Dropdown.Item>
+            )}
+            {n.origin_node_id === null && n.status === "active" && n.version === "6" && (
+              <Dropdown.Item id="reinstall" textValue="Update V6">
+                <Label>Update V6</Label>
               </Dropdown.Item>
             )}
             <Dropdown.Item id="toggle" textValue={n.enabled ? "Disable" : "Enable"}>
@@ -161,6 +166,9 @@ export function NodesTable({ privacy }: { privacy: boolean }) {
         break;
       case "upgrade":
         setAction({ type: "upgrade", node: n });
+        break;
+      case "reinstall":
+        setAction({ type: "reinstall", node: n });
         break;
       case "toggle":
         toggle.mutate({ id: n.node_id, enabled: !n.enabled });
@@ -266,6 +274,9 @@ export function NodesTable({ privacy }: { privacy: boolean }) {
       )}
       {action?.type === "upgrade" && (
         <CommandModal node={action.node} purpose="upgrade" isOpen onOpenChange={close} />
+      )}
+      {action?.type === "reinstall" && (
+        <CommandModal node={action.node} purpose="reinstall" isOpen onOpenChange={close} />
       )}
       {action?.type === "relay" && (
         <RelayModal origin={action.node} isOpen onOpenChange={close} />

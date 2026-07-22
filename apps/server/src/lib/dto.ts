@@ -6,6 +6,7 @@ export function toNodeDTO(n: NodeRow): NodeDTO {
     id: n.id,
     node_id: n.nodeId,
     node_name: n.nodeName,
+    origin_node_id: n.originNodeId,
     version: n.version as SnellVersion,
     status: n.status as NodeStatus,
     ip: n.ip,

@@ -8,6 +8,8 @@ export const nodes = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     nodeId: text("node_id").notNull().unique(),
     nodeName: text("node_name").notNull(),
+    /** Root direct node for relay rows; null means this is a direct node. */
+    originNodeId: text("origin_node_id"),
     /** '5' | '6' */
     version: text("version").notNull(),
     /** 'pending' | 'active' */

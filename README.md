@@ -15,6 +15,7 @@
 - **Enable / disable** — hide a node from subscriptions while it keeps running.
 - **Subscriptions** in **Surge / Shadowrocket / Mihomo**, with a **rotatable** subscribe token and flag / filter / relay options.
 - **In-place V4/V5 → V6 upgrade** — validates the PSK, strips removed config keys, swaps the binary, and re-reports.
+- **V6 one-command update** — replaces the binary, preserves the config, restarts, and rolls back on startup failure.
 - **Responsive panel** — dense table on desktop, cards on mobile, light/dark themes.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the full design.
@@ -102,7 +103,7 @@ cd apps/web && bun run dev              # http://localhost:5173
 | `ACCESS_TOKEN` | secret | Panel login (control plane) |
 | `API_TOKEN` | secret | Data-plane master write token (never leaves the backend) |
 | `SNELL_V5_VERSION` | var | Exact V5 build (default `v5.0.1`) |
-| `SNELL_V6_VERSION` | var | Exact V6 build (default `v6.0.0b4`) |
+| `SNELL_V6_VERSION` | var | Exact V6 build (default `v6.0.0rc`) |
 
 The **subscription token** is separate, stored in D1, and rotatable from the panel
 (Subscription → **Reset token**) — independent of `ACCESS_TOKEN`.
@@ -116,6 +117,7 @@ The **subscription token** is separate, stored in D1, and rotatable from the pan
    snell and registers `ip/port/psk` → the node becomes `active`.
 3. **Relay** — clone an active node behind a different IP/port (transit front).
 4. **Upgrade** — migrate a V4/V5 node to V6 in place (config migration + binary swap).
+5. **Update V6** — replace the V6 binary, preserve its config, restart, and re-report.
 
 The installer (`scripts/snell-install.sh`) stores `node_id` in `/etc/snell/.install_meta`,
 so `uninstall` removes the panel entry **by node id**, not by IP.

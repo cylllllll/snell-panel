@@ -105,6 +105,7 @@ nodes
   id             integer  pk autoincrement
   node_id        text     unique not null        -- uuid, used in URLs/commands
   node_name      text     not null
+  origin_node_id text                             -- root direct node for relays; null if direct
   version        text     not null               -- '5' | '6'
   status         text     not null default 'pending'   -- 'pending' | 'active'
   ip             text                             -- null until prefilled or registered
@@ -144,6 +145,7 @@ those values verbatim, and the register endpoint keeps pre-filled values authori
 | POST | `/api/nodes` | create a draft: `{ version:'5'|'6', node_name, ip?, port?, tfo? }` → pending node |
 | GET | `/api/nodes/:id/install` | mint one-time token → `{ command, token, expires_at }` |
 | GET | `/api/nodes/:id/upgrade` | mint one-time token → upgrade command |
+| GET | `/api/nodes/:id/reinstall` | mint one-time token → config-preserving V6 update command |
 | PATCH | `/api/nodes/:id` | rename / change IP (re-resolves geo) |
 | DELETE | `/api/nodes/:id` | delete node |
 | GET | `/api/snell-versions` | resolved `{ v5, v6 }` from Worker vars |
@@ -182,12 +184,12 @@ bash <(curl -fsSL https://panel.example.com/install.sh) install \
   --node-id <NODE_ID> \
   --token <ONE_TIME_TOKEN> \
   --version 6 \
-  --snell-version v6.0.0b4          # backend injects exact "latest" for the family
+  --snell-version v6.0.0rc          # backend injects exact "latest" for the family
   [--ip <PREFILL_IP>] [--port <PREFILL_PORT>] [--name <NODE_NAME>]
 ```
 
 "Latest V5/V6" is owned centrally by Worker vars `SNELL_V5_VERSION` (default `v5.0.1`) and
-`SNELL_V6_VERSION` (default `v6.0.0b4`) — matching the constants in OpenSnell's installer.
+`SNELL_V6_VERSION` (default `v6.0.0rc`) — matching the constants in the panel installer.
 The backend resolves family→exact version and passes `--snell-version`, so bumping a
 version is an env change, not a script edit.
 
@@ -202,12 +204,12 @@ operator runs it → script installs snell + registers → node becomes **active
 Modeled on OpenSnell's polished, version-aware `install.sh`, adapted to **non-interactive
 flag mode** plus a panel register callback. Reused patterns: 32-char `gen_psk`, arch
 detection for both Surge and OpenSnell binaries, `download_surge <version>` (handles
-`v5.0.1` and `v6.0.0b4`; v6 has no armv7l build), version-branched config builder, systemd
+`v5.0.1` and `v6.0.0rc`; v6 has no armv7l build), version-branched config builder, systemd
 unit, firewall, geo fetch, and a `META_FILE` at `/etc/snell/.install_meta`. Paths:
 `INSTALL_BIN=/usr/local/bin/snell-server`, `CONFIG_DIR=/etc/snell`,
 `SERVICE_NAME=snell-server`.
 
-Binary source per `--version`: **V6** → Surge official `v6.0.0b4` (closed beta, Linux only);
+Binary source per `--version`: **V6** → Surge official `v6.0.0rc` (release candidate, Linux only);
 **V5** → Surge official `v5.0.1` (default) or OpenSnell GPLv3 (optional `--variant opensnell`,
 all-arch).
 
@@ -227,10 +229,15 @@ available.
    mark it changed.
 2. **Migrate the config in place**: strip keys removed in V6 (`obfs`, `obfs-opts`, `ipv6`),
    ensure `dns-ip-preference = default`, keep `listen`/`psk`; update meta.
-3. **Swap the binary** to V6 (`download_surge v6.0.0b4`); fix systemd `ExecStart`.
+3. **Swap the binary** to V6 (`download_surge v6.0.0rc`); fix systemd `ExecStart`.
 4. **Restart**, then **re-report** to the panel (re-`register` / `PATCH`) with `version=6`
    and the new PSK if it changed. Because subscriptions are generated from the DB, a PSK
    change propagates to clients automatically once the node re-reports.
+
+**reinstall (V6 → current V6 build)** — download the configured V6 build to a staging
+path, back up and replace only the binary, then restart the existing systemd service. The
+Snell config is never rewritten. If the new binary does not become active, restore the old
+binary and restart it; only a successful update re-reports the unchanged connection settings.
 
 ---
 
@@ -292,8 +299,8 @@ Decisions added after the original design, all implemented and verified:
 
 - **Relay / transit nodes.** `POST /api/nodes/:id/relay { node_name, ip, port }` clones an
   **active** origin node's PSK + version into a new node at a different IP/port, created
-  `active` immediately (no install needed — the PSK is already known). Relaying a `pending`
-  node is rejected (400).
+  `active` immediately (no install needed — the PSK is already known). `origin_node_id`
+  points to the root direct node; relay rows cannot mint install, upgrade, or update commands.
 - **Rotatable subscribe token.** A `settings` key/value table holds a `subscribe_token`.
   The subscription URL uses this token, **not** `ACCESS_TOKEN` — so the panel login secret
   never appears in a sub URL. `GET /api/settings` returns it; `POST

@@ -16,6 +16,7 @@ import { mintToken } from "../lib/token";
 import { snellVersionFor } from "../lib/versions";
 import { buildCommand } from "../lib/command";
 import { lookupGeo } from "../lib/geoip";
+import { canReinstallV6, canUpgradeToV6, isDirectNode } from "../lib/node-actions";
 
 const router = new Hono<AppEnv>();
 
@@ -46,6 +47,7 @@ router.post("/", requireAccess, zValidator("json", createNodeSchema), async (c) 
   const values: NodeInsert = {
     nodeId: crypto.randomUUID(),
     nodeName: input.node_name,
+    originNodeId: null,
     version: input.version,
     status: "pending",
     ip: input.ip ?? null,
@@ -80,6 +82,7 @@ router.post("/:id/relay", requireAccess, zValidator("json", relayNodeSchema), as
   const values: NodeInsert = {
     nodeId: crypto.randomUUID(),
     nodeName: input.node_name,
+    originNodeId: origin.originNodeId ?? origin.nodeId,
     version: origin.version,
     status: "active", // PSK is known (copied), so no install step is needed
     ip: input.ip,
@@ -103,6 +106,9 @@ router.get("/:id/install", requireAccess, async (c) => {
   const db = c.get("db");
   const row = await getNode(db, c.req.param("id"));
   if (!row) return c.json({ error: "Node not found" }, 404);
+  if (!isDirectNode(row)) {
+    return c.json({ error: "Relay nodes do not have an install command" }, 400);
+  }
 
   const version = row.version as SnellVersion;
   const { token, expiresAt } = await mintToken(db, row.nodeId, "install", now());
@@ -112,7 +118,7 @@ router.get("/:id/install", requireAccess, async (c) => {
     token,
     version,
     snellVersion: snellVersionFor(c.env, version),
-    purpose: "install",
+    action: "install",
   });
   return c.json({ command, token, expires_at: expiresAt, purpose: "install" });
 });
@@ -122,6 +128,9 @@ router.get("/:id/upgrade", requireAccess, async (c) => {
   const db = c.get("db");
   const row = await getNode(db, c.req.param("id"));
   if (!row) return c.json({ error: "Node not found" }, 404);
+  if (!canUpgradeToV6(row)) {
+    return c.json({ error: "Only direct, active V5 nodes can upgrade to V6" }, 400);
+  }
 
   const { token, expiresAt } = await mintToken(db, row.nodeId, "upgrade", now());
   const command = buildCommand({
@@ -130,9 +139,32 @@ router.get("/:id/upgrade", requireAccess, async (c) => {
     token,
     version: "6", // upgrade always targets V6
     snellVersion: snellVersionFor(c.env, "6"),
-    purpose: "upgrade",
+    action: "upgrade",
   });
   return c.json({ command, token, expires_at: expiresAt, purpose: "upgrade" });
+});
+
+// GET /api/nodes/:id/reinstall — replace an active V6 binary without changing its config
+router.get("/:id/reinstall", requireAccess, async (c) => {
+  const db = c.get("db");
+  const row = await getNode(db, c.req.param("id"));
+  if (!row) return c.json({ error: "Node not found" }, 404);
+  if (!canReinstallV6(row)) {
+    return c.json({ error: "Only direct, active V6 nodes can be updated" }, 400);
+  }
+
+  // Reinstall reports through the existing active-node callback, whose token
+  // purpose remains "upgrade". The command action controls the script behavior.
+  const { token, expiresAt } = await mintToken(db, row.nodeId, "upgrade", now());
+  const command = buildCommand({
+    apiUrl: new URL(c.req.url).origin,
+    node: row,
+    token,
+    version: "6",
+    snellVersion: snellVersionFor(c.env, "6"),
+    action: "reinstall",
+  });
+  return c.json({ command, token, expires_at: expiresAt, purpose: "reinstall" });
 });
 
 // PATCH /api/nodes/:id — rename / repoint

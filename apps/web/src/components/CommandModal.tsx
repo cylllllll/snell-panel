@@ -1,6 +1,6 @@
 import { Button, Modal, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import type { NodeDTO } from "@snell-panel/shared";
+import type { InstallCommandResponse, NodeDTO } from "@snell-panel/shared";
 import { api } from "../api/client";
 import { CommandBlock } from "./CommandBlock";
 
@@ -11,22 +11,27 @@ export function CommandModal({
   onOpenChange,
 }: {
   node: NodeDTO;
-  purpose: "install" | "upgrade";
+  purpose: InstallCommandResponse["purpose"];
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const q = useQuery({
     queryKey: ["command", purpose, node.node_id],
-    queryFn: () =>
-      purpose === "install"
-        ? api.installCommand(node.node_id)
-        : api.upgradeCommand(node.node_id),
+    queryFn: () => {
+      if (purpose === "install") return api.installCommand(node.node_id);
+      if (purpose === "upgrade") return api.upgradeCommand(node.node_id);
+      return api.reinstallCommand(node.node_id);
+    },
     enabled: isOpen,
     gcTime: 0,
     staleTime: 0,
   });
 
-  const title = purpose === "install" ? "Install command" : "Upgrade to V6";
+  const title = {
+    install: "Install command",
+    upgrade: "Upgrade to V6",
+    reinstall: "Update V6",
+  }[purpose];
 
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>

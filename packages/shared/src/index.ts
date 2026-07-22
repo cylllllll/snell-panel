@@ -24,6 +24,8 @@ export interface NodeDTO {
   id: number;
   node_id: string;
   node_name: string;
+  /** Root direct node id for relay rows; null for direct nodes. */
+  origin_node_id: string | null;
   version: SnellVersion;
   status: NodeStatus;
   ip: string | null;
@@ -112,12 +114,12 @@ export interface InstallCommandResponse {
   token: string;
   /** Unix seconds when the token expires. */
   expires_at: number;
-  /** 'install' | 'upgrade' */
-  purpose: "install" | "upgrade";
+  /** Installer action represented by the generated command. */
+  purpose: "install" | "upgrade" | "reinstall";
 }
 
 export interface SnellVersionsResponse {
-  /** Exact "latest" build per family, e.g. "v5.0.1" / "v6.0.0b4". */
+  /** Exact "latest" build per family, e.g. "v5.0.1" / "v6.0.0rc". */
   v5: string;
   v6: string;
 }

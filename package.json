@@ -10,6 +10,7 @@
     "dev": "bun run --filter '@snell-panel/server' dev",
     "dev:web": "bun run --filter '@snell-panel/web' dev",
     "build": "bun run --filter '@snell-panel/web' build",
+    "test": "bun test && bash scripts/snell-install.test.sh",
     "deploy": "bun run build && bun run --filter '@snell-panel/server' deploy",
     "typecheck": "bun run --filter '*' typecheck",
     "db:generate": "bun run --filter '@snell-panel/server' db:generate",

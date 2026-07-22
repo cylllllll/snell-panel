@@ -1,0 +1,1 @@
+ALTER TABLE `nodes` ADD `origin_node_id` text;
